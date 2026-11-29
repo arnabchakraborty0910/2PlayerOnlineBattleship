@@ -5,35 +5,36 @@ import game.GameComponents.GameRules;
 import game.GameComponents.Ship;
 import game.Player.Player;
 
-// Player 1 is the only one allowed to fire.
+/*
+ * This is the PlayerTurnState
+ * it allows the player(attacker) to guess a spot, then it checks if there's a ship at this spot and says miss or hit(miss for nothing in that spot. Hit for when you hit a ship) for the other player(the defender)
+ *
+ */
 public class PlayerTurnState implements State {
     private StateMachine stateMachine;
-    private char[][] guesses;//check if this is needed
+    //this holds all the guess the player has made previously, the ships they have hit, and the empty spaces
+    //key: _ -> miss, O -> not guessed, X -> hit
+    //This allows the program to keep track of the guess already made, and the positions those guesses are at
+    private char[][] guesses;
     private Player attacker;
     private Player defender;
-    private boolean leaving;
+    private boolean leaving;//this boolean it turned true when th epayer has completed there turn
 
     public PlayerTurnState(Player attacker, Player defender, StateMachine stateMachine) {
-        //sets the attacker and defenders
         this.attacker = attacker;
         this.defender = defender;
-
-        //sets the stateMachine
         this.stateMachine = stateMachine;
     }
     @Override
     public void enter() {
-        //if guesses board has already been made, don't do anything
         leaving = false;
         if (guesses != null) {
             announceTurn();
             return;
         }
 
-        //sets the board of guess for the attacker
         guesses = new char[GameRules.BOARD_SIZE][GameRules.BOARD_SIZE];
 
-        //sets the board the user sees to
         for(int i = 0; i < guesses.length; i++) {
             for(int j = 0; j < guesses[i].length; j++) {
                 guesses[i][j] = 'O';
@@ -41,21 +42,18 @@ public class PlayerTurnState implements State {
         }
 
         announceTurn();
+
+        //tutorial message sent to the client
+        stateMachine.sendMessageToBothPlayers("On your turn, click a cell on the Attacks board to fire. A black cell is a hit. A circle is a miss. Hits on your own ships show on the Ships board. Wait for your turn before you fire. The Server box says whose turn it is.");
+
     }
 
     @Override
     public void update() {
-        //ask the user where they would like to attack
-        //show there board of guesses and the enemy board
-        //ask for a guess
-        //see if they hit or miss
-        //send to next player
-
         if (!stateMachine.running) {
             return;
         }
 
-        //check if attacker and deffender are still connected
         if (stateMachine.lostConnection(attacker)) {
             disconnect(attacker);
             return;
@@ -65,28 +63,12 @@ public class PlayerTurnState implements State {
             return;
         }
 
-        boolean got = false;
-        if (drain(attacker)) {
-            got = true;//this takes out any messages from the attacker and handles it. If there is a message return true
-        }
-        if (drain(defender)) {
-            got = true;//this takes out any messages from the defender and handles it. If there is a message return true
-        }
-        if (!got && stateMachine.running && !leaving) {
-            try {
-                Thread.sleep(20);
-            } catch (InterruptedException e) {
-                e.printStackTrace();
-            }
-        }
+        //has the client sent a line for the server to check
+        hasPlayerSentLine(stateMachine.player1);
+        hasPlayerSentLine(stateMachine.player2);
     }
 
-    @Override
-    public void exit() {
-
-    }
-
-    // Runs every time this player's turn starts,
+    //Announces to every player whether it's their turn or if they have to wait
     private void announceTurn() {
         sendOwnHits();
         stateMachine.sendRawMessage(attacker, "TURN");
@@ -95,7 +77,8 @@ public class PlayerTurnState implements State {
         stateMachine.sendMessage(defender, "It is " + attacker.name + "'s turn.");
     }
 
-    // Gives all the hits for the defender. Runs when this player starts his turn
+    //Gives all the ships for the attacker. This is used to display the areas that the other player has already hit.
+    //Basically shows the attacker which locations the other player has hit and what ships have sunk
     private void sendOwnHits() {
         Ship[][] board = attacker.board.board;
         for (int row = 0; row < board.length; row++) {
@@ -108,17 +91,14 @@ public class PlayerTurnState implements State {
         }
     }
 
-    private boolean drain(Player player) {
-        boolean got = false;
+    private void hasPlayerSentLine(Player player) {
         while (stateMachine.running && !leaving) {
             String line = stateMachine.pollMessage(player);
             if (line == null) {
                 break;
             }
-            got = true;
             apply(player, line);
         }
-        return got;
     }
 
     private void apply(Player player, String line) {
@@ -173,7 +153,6 @@ public class PlayerTurnState implements State {
         }
         stateMachine.sendMessageToBothPlayers(attacker.name + " fired at row " + row + " col " + col + ": " + results);
 
-        //check if the defender has lost
         if (defender.checkIfPlayerLost()) {
             leaving = true;
             stateMachine.gameOverState.setWinner(attacker);
@@ -188,13 +167,11 @@ public class PlayerTurnState implements State {
         }
     }
 
-    //handles rejected shots
     private void rejectShot(String reason) {
         stateMachine.sendRawMessage(attacker, "SHOT_REJECT");
         stateMachine.sendMessage(attacker, reason);
     }
 
-    //handles player disconecting
     private void disconnect(Player player) {
         leaving = true;
         Player winner = (player == stateMachine.player1) ? stateMachine.player2 : stateMachine.player1;
@@ -202,12 +179,18 @@ public class PlayerTurnState implements State {
         stateMachine.changeState(stateMachine.gameOverState);
     }
 
-    //converts texts to ints
+    //converts String to ints. Used because typing all this out is really repetitive
     private int parse(String text) {
         try {
             return Integer.parseInt(text);
         } catch (NumberFormatException e) {
             return -1;
         }
+    }
+
+    //If a new match is started, the board needs to be cleared. This function clears the board of guesses to allow the game to reset
+    public void clearGuesses() {
+        guesses = null;
+        leaving = false;
     }
 }

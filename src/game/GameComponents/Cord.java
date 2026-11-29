@@ -1,9 +1,10 @@
 package game.GameComponents;
 
 /*
- * this is the coordinates
- * It's used by ship to hold the cords that the ship occupies and
- * whether that position has been hit
+ * This is the coordinates class
+ * This is used because it stores a row, col, and a boolean for hit
+ * This makes it so that I dont have to make 3 variables every time I want to store a coordinate
+ *
  */
 public class Cord {
     public int row;

@@ -6,7 +6,10 @@ import javax.swing.JPanel;
 import java.awt.*;
 import java.awt.event.MouseMotionAdapter;
 
-
+/*
+ * this is the BoardPanel. It creates a 10 by 10 grid as well as the row and column labels
+ * This class also allows the Board to shink and grow depending on the size of the window. Allows the player to shrink and grow the window
+ */
 public class BoardPanel extends JPanel {
     private final String[][] occupants = new String[GameRules.BOARD_SIZE][GameRules.BOARD_SIZE];//the GUIs own board
     private String coverMessage;//this will display on attacker grid when setting up
@@ -50,6 +53,7 @@ public class BoardPanel extends JPanel {
         repaint();
     }
 
+    //this clears the occupants
     public void clearOccupants() {
         for (int row = 0; row < GameRules.BOARD_SIZE; row++) {
             for (int col = 0; col < GameRules.BOARD_SIZE; col++) {
@@ -59,7 +63,20 @@ public class BoardPanel extends JPanel {
         repaint();
     }
 
-    //tells if theres a ship here
+    //clears ships, hits, and misses so the next match starts empty
+    public void clearForNewMatch() {
+        for (int row = 0; row < GameRules.BOARD_SIZE; row++) {
+            for (int col = 0; col < GameRules.BOARD_SIZE; col++) {
+                occupants[row][col] = null;
+                hits[row][col] = false;
+                misses[row][col] = false;
+            }
+        }
+        coverMessage = null;
+        repaint();
+    }
+
+    //tells if there's a ship here
     public String shipAt(int row, int col) {
         if (row < 0 || col < 0 || row >= GameRules.BOARD_SIZE || col >= GameRules.BOARD_SIZE) {
             return null;
@@ -76,7 +93,7 @@ public class BoardPanel extends JPanel {
         return Math.max(1, (int) Math.floor(cell));
     }
 
-    // The cell under a point in this panel. Null when the point is outside the grid.
+    //checks if a point is on the grid
     public Cord cellAt(int localX, int localY) {
         Metrics m = metrics();
         if (m == null) {
@@ -95,7 +112,7 @@ public class BoardPanel extends JPanel {
         return new Cord(row, col);
     }
 
-    //top left corner of the panels cordinates
+    //top left corner of the one cell on the board
     public Point cellOrigin(int row, int col) {
         Metrics m = metrics();
         if (m == null) {
@@ -106,19 +123,17 @@ public class BoardPanel extends JPanel {
                 m.originY + m.colLabelH + row * m.cell);
     }
 
+    //draws the board
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
-        //if window is too small, don't draw anything
         if(getWidth() <= 0 || getHeight() <= 0) {
             return;
         }
 
         Graphics2D g2 = (Graphics2D) g;
-        //stops things from looking jagged(corners of grids, text, etc)
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
-        //if theirs a cover message
         if (coverMessage != null) {
             paintCover(g2);
         } else {
@@ -131,14 +146,13 @@ public class BoardPanel extends JPanel {
 
     //creates cover message when the players are placing their ships
     private void paintCover(Graphics2D g2) {
-        //splits the message by each line or by \n
         String[] lines = coverMessage.split("\n");
         int size = Math.max(1, getHeight() / 6);//starting height
         Font font = new Font(GameRules.FONT, Font.BOLD, size);
         g2.setFont(font);
         FontMetrics metrics = g2.getFontMetrics();
 
-        //checks to see if the message will fit in the panel. If not, it shrinks it size
+        //checks to see if the message will fit in the panel. If not, it shrinks it size of the font
         while (size > 1) {
             boolean fits = true;
             for(String line : lines) {
@@ -152,14 +166,12 @@ public class BoardPanel extends JPanel {
                 break;
             }
 
-            //decreases the size and starts again
             size--;
             font = new Font(GameRules.FONT, Font.BOLD, size);
             g2.setFont(font);
             metrics = g2.getFontMetrics();
         }
 
-        //sets the text into the panel
         g2.setColor(GameRules.FONT_COLOR);
         int block = metrics.getHeight() * lines.length;
         int y = (getHeight() - block) / 2 + metrics.getAscent();
@@ -204,7 +216,7 @@ public class BoardPanel extends JPanel {
             for (int col = 0; col < GameRules.BOARD_SIZE; col++) {
                 int x = m.originX + m.rowLabelW + col * m.cell;
                 int y = m.originY + m.colLabelH + row * m.cell;
-                //basically checks if there's a ship at this spot and makes the cell red if its not hit and black if it is
+                //basically checks if there's a ship at this spot and makes the cell red if it's not hit and black if it is
                 if (hits[row][col]) {
                     g2.setColor(GameRules.HIT_COLOR);
                 } else if (occupants[row][col] != null) {
@@ -243,7 +255,7 @@ public class BoardPanel extends JPanel {
         return new Metrics(cell, originX, originY, rowLabelW, colLabelH);//holds all these values
     }
 
-    //this is a class that only holds fixed values. This is uesd to hold measurements for the whole board which is used to set up all the componets for this JPanel
+    //this is a class that only holds fixed values. This is used to hold measurements for the whole board which is used to set up all the components for this JPanel
     private record Metrics(int cell, int originX, int originY, int rowLabelW, int colLabelH) {
     }
 }

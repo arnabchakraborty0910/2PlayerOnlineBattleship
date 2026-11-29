@@ -9,15 +9,20 @@ import java.awt.*;
 import java.util.LinkedHashMap;
 
 
+/*
+ * this contains the GUI information for placing ships and communicates with the server about placing ships
+ * Allows the player to place, move, and clear ships on the board
+ */
 public class PlaceShipClientState implements ClientState{
     ClientStateMachine clientStateMachine;
 
-    private final LinkedHashMap<String, Placement> placed = new LinkedHashMap<>();
+    private final LinkedHashMap<String, Placement> placed = new LinkedHashMap<>();//this holds the placement of each ship with the key being the ship name
     private Ghost ghost;//ghost ship that moves with the cursor
     private boolean submitted;
     private boolean waitingForPlaceReply;
+    //these numbers prevent the board from clearing if the player presses clear Board after submitting their ships
     private int version;//number of times board has been cleared
-    private int currentVersion = -1;
+    private int currentVersion = -1;//current version being used
 
     private GamePanel panel;
 
@@ -43,19 +48,16 @@ public class PlaceShipClientState implements ClientState{
 
     @Override
     public void onClick(Point panelPoint) {
-//checks to make sure there is a connection, ships are already submited, and set up buttons are hidden
         if (panel.connection == null || submitted || !panel.showSetupButtons) {
             return;
         }
 
 
+        //checks if the player clicked on the grid and whether their placing or picking up a ship
         Point local = SwingUtilities.convertPoint(panel, panelPoint, panel.ships);
-        //checks if the click happend on the grid
         boolean inside = local.x >= 0 && local.y >= 0 && local.x < panel.ships.getWidth() && local.y < panel.ships.getHeight();
-        //sets a cell if the click happened in the grid
         Cord cell = inside ? panel.ships.cellAt(local.x, local.y) : null;
         if (cell != null) {
-            //checks if theres a ship there
             String name = panel.ships.shipAt(cell.row, cell.col);
             if (name != null) {
                 pickUp(name);
@@ -63,7 +65,7 @@ public class PlaceShipClientState implements ClientState{
             }
         }
 
-        //if there's no ghost and waiting for reply, no ship is placed
+        //if there's no ghost or waiting for reply, no ship is placed
         if (ghost == null || waitingForPlaceReply) {
             return;
         }
@@ -104,31 +106,31 @@ public class PlaceShipClientState implements ClientState{
 
         }
         if(line.equals("DONE_REJECT")) {
-            //
+            //rejects if the player decides to submit their boats when they haven't placed all there ships
             submitted = false;
             return true;
         }
         if(line.startsWith("REJECT ")) {
-            //
+            //reject the ship placement
             waitingForPlaceReply = false;
             panel.repaint();
             return true;
         }
         if(line.startsWith("REMOVED ")) {
-            //removed ship
+            //Ship has been removed
             return true;
         }
         if((line.startsWith("PLACED "))) {
+            //placed a ship
             applyPlaced(line);
             return true;
         }
         return false;
     }
 
+    //this draws the ghost onto the board
     @Override
     public void paint(Graphics g) {
-
-        //paints the ship moving with the cursor
         if (ghost == null || panel.mousePoint == null || !panel.showSetupButtons) {
             return;
         }
@@ -153,7 +155,7 @@ public class PlaceShipClientState implements ClientState{
             x = panel.mousePoint.x - cell / 2;
             y = panel.mousePoint.y;
         }
-        Graphics2D g2 = (Graphics2D) g.create();
+        Graphics2D g2 = (Graphics2D) g;
         for (int i = 0; i < ghost.size; i++) {
             int sx = x + (ghost.horizontal ? i * cell : 0);
             int sy = y + (ghost.horizontal ? 0 : i * cell);
@@ -165,6 +167,16 @@ public class PlaceShipClientState implements ClientState{
         g2.dispose();
     }
 
+    public void prepareForNewMatch() {
+        ghost = null;
+        submitted = false;
+        waitingForPlaceReply = false;
+        version = 0;
+        currentVersion = -1;
+        placed.clear();
+    }
+
+    //shows the set up panel
     private void showSetup() {
         submitted = false;
         panel.setSetupMode(true);
@@ -172,13 +184,11 @@ public class PlaceShipClientState implements ClientState{
         refreshShipsPlacedButton();
     }
 
-    //every time ship is placed
+    //every time a ship button on the bottom of the GUI is pressed, a ghost is made or the ship is picked up from the grid
     public void onShipButton(String name) {
-        //checks for server connection, is ship placed, the set up buttons are greyed out, or the client isnt waiting for a reply
         if (panel.connection == null || submitted || waitingForPlaceReply || !panel.showSetupButtons)
             return;
 
-        //stores the current position of the mouse
         rememberMouse();
 
         //checks if the ship is already placed
@@ -187,14 +197,12 @@ public class PlaceShipClientState implements ClientState{
             return;
         }
 
-        //otherwise ship hasent been placed so ghost is made
         ghost = new Ghost(name, GameRules.shipSize(name));
         panel.repaint();
     }
 
     //clearing the board
     public void onClear() {
-        //add comments from here on out
         if (panel.connection == null || submitted || !panel.showSetupButtons)
             return;
 
@@ -264,6 +272,8 @@ public class PlaceShipClientState implements ClientState{
         refreshShipsPlacedButton();
         panel.repaint();
     }
+
+    //removes a ship
     private void erase(Placement placement) {
         for (int i = 0; i < placement.size; i++) {
             int row = placement.row + (placement.horizontal ? 0 : i);
@@ -291,7 +301,7 @@ public class PlaceShipClientState implements ClientState{
         }
     }
 
-    //code for after ship has been placed
+    //code for after all the ships has been placed
     public void onShipsPlaced() {
         if (panel.connection == null || submitted || placed.size() != 5) {
             return;
@@ -302,6 +312,7 @@ public class PlaceShipClientState implements ClientState{
         panel.repaint();
     }
 
+    //rotate ghost
     public void rotate() {
         if (ghost == null) {
             return;
@@ -321,6 +332,7 @@ public class PlaceShipClientState implements ClientState{
         panel.mousePoint = screen;
     }
 
+    //The two classes below are container for information about the ship. One is a ship that hasn't been palced yet. The other is for ships that have been placed
     private final class Ghost {
         final String name;
         final int size;
@@ -330,6 +342,7 @@ public class PlaceShipClientState implements ClientState{
             this.size = size;
         }
     }
+
     private final class Placement {
         final String name;
         final int row;

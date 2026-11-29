@@ -7,7 +7,11 @@ import ui.GamePanel;
 
 import javax.swing.SwingUtilities;
 import java.awt.*;
-
+/*
+ * This holds the GUI information for when its one of the players turns to make a guess
+ * This is mainly the code that shows the indicator of where the player will guess on the attackers guessing board.
+ * It also shows evaluates if a player has hit or missed a target, there own ships has been hit, and if they have hit a target
+ */
 public class PlayerTurnClientState implements ClientState{
     ClientStateMachine clientStateMachine;
     private GamePanel panel;
@@ -67,6 +71,7 @@ public class PlayerTurnClientState implements ClientState{
         panel.repaint();
     }
 
+    //reads a line sent by the server to see if the command applies to this state
     @Override
     public boolean handleLine(String line) {
         if (clientStateMachine.gameOverClientState.takeWinner(line)) {
@@ -89,7 +94,7 @@ public class PlayerTurnClientState implements ClientState{
             return true;
         }
         if (line.startsWith("OWN_HIT ")) {
-            //other player hit own ship
+            //Updates ships to show that the other player has hit your ship
             int[] cell = readCell(line);
             if (cell != null) {
                 panel.ships.markHit(cell[0], cell[1]);
@@ -133,7 +138,7 @@ public class PlayerTurnClientState implements ClientState{
         if (panel == null || !myTurn) {
             return;
         }
-        Graphics2D g2 = (Graphics2D) g.create();
+        Graphics2D g2 = (Graphics2D) g;
         if (pendingShot != null) {
             outline(g2, pendingShot);
         } else {

@@ -8,31 +8,40 @@ import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.Socket;
 import java.util.function.Consumer;
+import java.net.InetSocketAddress;
 
-// This is the class that handles the client taking to the server
+/*
+ * this class is a contianer for all the things needed to communicate with the server
+ * Holds the Socket, BufferedReader(read input from server), the PrintWriter(send input too server), and a lambda function(see more information below)
+ * This is the Client side of the connection. It receives messages from the server and sends to the server
+ * ClientHandler is the server side of the connection
+ */
 public class ClientConnection {
     private final Socket socket;
     private final BufferedReader in;
     private final PrintWriter out;
+    //this just stores a lambda function
+    //read loop calls accept(line) to call the lambda function when the server sends a message
+    //In GamePanel, this would be the method onServerLine
+    //This is used because it allows the GamePanel to run a function when it receives a message from the server
     private final Consumer<String> onLine;
 
     //sets up client connection to server
-    public ClientConnection(Consumer<String> onLine) throws IOException {
+    public ClientConnection(String host, Consumer<String> onLine) throws IOException {
         this.onLine = onLine;
-        socket = new Socket("localhost", GameRules.DEFAULT_SERVER_PORT);
+        socket = new Socket();
+        socket.connect(new InetSocketAddress(host, GameRules.DEFAULT_SERVER_PORT), GameRules.CONNECT_TIMEOUT_MS);
         in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
         out = new PrintWriter(socket.getOutputStream(), true);
-        Thread reader = new Thread(this::readLoop);//This basically creates a seperate thread that just checks to see if the server has send anything
-        reader.setDaemon(true);//makes this thread run in the background
-        reader.start();//starts the thread
+        Thread reader = new Thread(this::readLoop);
+        reader.start();
     }
 
-    //sends message to server
     public void send(String line) {
         out.println(line);
     }
 
-    //runs when the server closes or the client want to close the connection
+    //closes the client socket
     public void close() {
         try {
             socket.close();
@@ -41,14 +50,14 @@ public class ClientConnection {
         }
     }
 
-    //reads response from the server
     private void readLoop() {
         try {
             String line;
             while ((line = in.readLine()) != null) {
-                onLine.accept(line);
+                onLine.accept(line);//this just runs the lambda function when the server sends something
             }
         } catch (IOException e) {
+            //failed read calls this
             onLine.accept("BYE");
         }
     }

@@ -12,10 +12,17 @@ import java.awt.*;
 import java.awt.event.*;
 import java.io.IOException;
 
+/*
+ * this is the Client GUI itself. This GUI contains everything from the boards, Game Over screen, all the buttons, and more
+ * The ClientStateMachine tells the GamePanel how to change but the GamePanel actual shows the changes
+ */
 public class GamePanel extends JPanel{
+    //used for sending messages to the server
     private static final String[] SHIP_NAMES = {
             "Carrier", "BattleShip", "Destroyer", "Submarine", "PatrolBoat"
     };
+
+    //used for displaying on GUI
     private static final String[] SHIP_LABELS = {
             "Carrier", "BattleShip", "Destroyer", "Submarine", "Patrol Boat"
     };
@@ -50,42 +57,46 @@ public class GamePanel extends JPanel{
     //Game over boolean
     private boolean showGameOver;
 
+    //connection UI
+    private boolean showConnect;
+
+    //The current socket's number. openConnection and returnToConnect both increase it.
+    private int connectionGeneration;
+
     //mouse listener to get mouse position
     private final AWTEventListener mouseWatcher = event -> {
         if(!(event instanceof MouseEvent mouse)) {
             return;
         }
 
-        int id = mouse.getID();//gets what the mouse did(pressed right click, moved, etc)
+        int id = mouse.getID();
 
-        //checks if its these 3 things
         if(id != MouseEvent.MOUSE_MOVED && id != MouseEvent.MOUSE_DRAGGED && id != MouseEvent.MOUSE_PRESSED) {
             return;
         }
 
-        //mouse.getComponent() is component the mouse landed on (button, label, text, etc)
-        //this checks if theres something inside that component(Ex: text field in a panel)
+        //Ignore the event unless it happened on this panel or one of its children.
         if(!SwingUtilities.isDescendingFrom(mouse.getComponent(), this)) {
             return;
         }
 
-        //mouse.getPoint() gets the point that the mouse is on
-        //convertPoint turns the position of the mouse into pixels
+        //converts the point into the panel's coordinates
         mousePoint = SwingUtilities.convertPoint(mouse.getComponent(), mouse.getPoint(), this);
 
-        //checks if left click is clicked
         if(id == MouseEvent.MOUSE_PRESSED && mouse.getButton() == GameRules.MOUSE_BUTTON && !isOnButton(mousePoint)) {
             states.onClick(mousePoint);
         }
         repaint();
     };
 
+
+    //creates the components in the panel
     public GamePanel() {
         states.panel = this;
         setLayout(null);
         setBackground(GameRules.BACKGROUND_COLOR);
 
-        //set mouse listener for all components
+        //adds a mouselistener to each of these components
         MouseMotionAdapter trackMouse = new MouseMotionAdapter() {};
         addMouseMotionListener(trackMouse);
         serverLabel.addMouseMotionListener(trackMouse);
@@ -93,22 +104,10 @@ public class GamePanel extends JPanel{
         attacksLabel.addMouseMotionListener(trackMouse);
         chatLabel.addMouseMotionListener(trackMouse);
 
-        //action listener for button that disconnects the player from the match
-        disconnect.addActionListener(event -> {
-            if (connection != null) {
-                connection.close();
-            }
-            System.exit(0);
-        });
+        disconnect.addActionListener(event -> returnToConnect());
 
-        //actionlistner for game over button
         gameOverButton.setVisible(false);
-        gameOverButton.addActionListener(event -> {
-            if (connection != null) {
-                connection.close();
-            }
-            System.exit(0);
-        });
+        gameOverButton.addActionListener(event -> returnToConnect());
 
         add(gameOverButton);
         add(disconnect);
@@ -145,13 +144,18 @@ public class GamePanel extends JPanel{
         //sets the keyboard inputs(R for rotate0
         InputMapBindings();
 
-        //sets up a line to the server so that the player can talk to the server
-        try {
-            connection = new ClientConnection(this::onServerLine);
-        } catch (IOException e) {
-            appendServer("Could not connect to the server.");
+        //the player picks a name and a server before any socket opens
+        states.changeState(states.connectClientState);
+    }
+
+    //R rotates a ship for the whole window. Skip that while the player is typing in a text field
+    @Override
+    protected boolean processKeyBinding(KeyStroke ks, KeyEvent e, int condition, boolean pressed) {
+        Component focus = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        if (focus instanceof JTextField) {
+            return false;
         }
-        states.changeState(states.waitingForOtherPlayerClientState);
+        return super.processKeyBinding(ks, e, condition, pressed);
     }
 
     private void InputMapBindings() {
@@ -194,14 +198,20 @@ public class GamePanel extends JPanel{
     }
 
 
-    //this is a overriden method that runs every time revalidate() is called. It redraws and repositions every component in GamePanel
+    // Swing calls this on resize and on revalidate. It sets positions and then paint function draws them.
+    // The connect to server screen and the game-over screen return before the main layout allowing them to be displayer
     @Override
     public void doLayout() {
         if (getWidth() <= 0 || getHeight() <= 0) {
             return;
         }
 
-        //set game over screen and nothing else
+        if (showConnect) {
+            states.connectClientState.layout();
+            return;
+        }
+
+        // Place and size the game-over Disconnect button. GameOverClientState.paint draws the words for the button.
         if (showGameOver) {
             Rectangle button = gameOverButtonBounds();
             gameOverButton.setBounds(button);
@@ -219,32 +229,12 @@ public class GamePanel extends JPanel{
             return;
         }
 
-        //widths for each object on the window
-        //visual example(Everything is in terms of the size of one cell)
-        /*
-         * | Server 3.4 |gap| Ships board 10.9 |gap| Attacks board 10.9 |gap| Chat 3.4 |
-0        *  3.4  3.75              14.65 15.0               25.9 26.25      29.65
-         *   shipsX                  attacksX                 chatX          designW
-         */
+        //The code below sets the hight and width of everything in the game panel.
         double boardW = BoardPanel.widthInCells();
         double shipsX = GameRules.SIDE_CELLS + GameRules.GAP_CELLS;
         double attacksX = shipsX + boardW + GameRules.GAP_CELLS;
         double chatX = attacksX + boardW + GameRules.GAP_CELLS;
         double designW = chatX + GameRules.SIDE_CELLS;
-
-        //height for each object on the window
-        //visual example(Everything is in terms of the size of one cell)
-        /*
-         * 0.00  disconnect button
-         * 0.70  gap
-         * 1.15  titles: Server, Ships, Attacks, Chat     <- headerY
-         * 2.00  small gap
-         * 2.20  column numbers on the boards             <- columnY
-         * 2.95  first row of board cells                 <- cellY
-         *       ... 10 rows ...
-         * 12.95 bottom of the boards                     <- designH
-         */
-
 
         double headerY = GameRules.BUTTON_H_CELLS +  GameRules.AFTER_BUTTON_CELLS;
         double columnY = headerY + GameRules.HEADER_CELLS + GameRules.AFTER_HEADER_CELLS;
@@ -260,15 +250,12 @@ public class GamePanel extends JPanel{
             designH += GameRules.AFTER_BOARD_CELLS + GameRules.LEGEND_H_CELLS;
         }
 
-
-        //size of cell in pixels
         double cellPx = Math.min(getWidth() / designW, getHeight() / designH);
 
-        //offset of where the GUI starts from the edge of the window
         double offsetX = (getWidth() - designW * cellPx) / 2.0;
         double offsetY = (getHeight() - designH * cellPx) / 2.0;
 
-        //placing objects based on the nubers calculated previously
+        //after getting all the calculations, then all the components of the panel is placed
         place(disconnect, 0, 0, GameRules.BUTTON_W_CELLS, GameRules.BUTTON_H_CELLS, cellPx, offsetX, offsetY);
         place(shipsPlaced, designW - GameRules.SHIPS_PLACED_W_CELLS, 0,
                 GameRules.SHIPS_PLACED_W_CELLS, GameRules.BUTTON_H_CELLS, cellPx, offsetX, offsetY);
@@ -283,7 +270,7 @@ public class GamePanel extends JPanel{
         place(attacks, attacksX, columnY, boardW, BoardPanel.heightInCells(), cellPx, offsetX, offsetY);
         place(chatScroll, chatX, cellY, GameRules.SIDE_CELLS, GameRules.BOARD_SIZE, cellPx, offsetX, offsetY);
 
-        //button location and setting up
+        //location and setting up of the buttons
         double buttonsY =  boardsBottom + GameRules.AFTER_BOARD_CELLS;
         double gap = GameRules.SETUP_BUTTON_GAP_CELLS;
         double buttonW = (designW - gap * 5) / 6.0;
@@ -321,9 +308,8 @@ public class GamePanel extends JPanel{
         chatText.setFont(messages);
     }
 
-    //set each components location(x,y), size(w = width, h = height), size of an individual cell(cellPx), and the offset from the sides of the windows(offsetX and offsetY)
-    private void place(Component component, double x, double y, double w, double h,
-                              double cellPx, double offsetX, double offsetY) {
+    //set each component in the position described above in doLayout
+    private void place(Component component, double x, double y, double w, double h, double cellPx, double offsetX, double offsetY) {
         int left = (int) Math.round(offsetX + x * cellPx);
         int top = (int) Math.round(offsetY + y * cellPx);
         int right = (int) Math.round(offsetX + (x + w) * cellPx);
@@ -331,6 +317,7 @@ public class GamePanel extends JPanel{
         component.setBounds(left, top, Math.max(1, right - left), Math.max(1, bottom - top));
     }
 
+    //this sets the size of the fonts for the Buttons
     private void fit(JButton button, double heightCells, double cellPx) {
         int size = Math.max(1, (int) Math.round(heightCells * cellPx * 0.55));
         Font font = new Font(GameRules.FONT, Font.PLAIN, size);
@@ -348,18 +335,29 @@ public class GamePanel extends JPanel{
         button.setFont(font);
     }
 
-    //this give the server information into a funciton that reads the server commands
-    private void onServerLine(String line) {
-        SwingUtilities.invokeLater(() -> handleServerLine(line));
+    //this give the server information into a function that reads the server commands. Igonre the message if the socket number is not the connectionGeneration number
+    private void onServerLine(String line, int generation) {
+        SwingUtilities.invokeLater(() -> {
+            if (generation != connectionGeneration) {
+                return;
+            }
+            handleServerLine(line);
+        });
     }
 
     //reads the server commands
     private void handleServerLine(String line) {
+        if (line.equals("RETURN")) {
+            returnToConnectScreen();
+            return;
+        }
         if (states.handleLine(line)) {
             return;
         }
         if (line.equals("BYE")) {
-            appendServer("Game Over");
+            if (!showConnect) {
+                states.changeState(states.gameOverClientState);
+            }
             return;
         }
         if (line.startsWith("SEND ")) {
@@ -383,6 +381,7 @@ public class GamePanel extends JPanel{
         shipsPlaced.setVisible(visible);
     }
 
+    //this function shows or hides the set-up mode GUI(placing ships)
     public void setSetupMode(boolean showing) {
         showSetupButtons = showing;
         setSetupButtonsVisible(showing);
@@ -390,7 +389,7 @@ public class GamePanel extends JPanel{
         repaint();
     }
 
-    //set up mode
+    //this shows or hides the legend when the players start shooting on the attack baord
     public void setPlayLegend(boolean showing) {
         showPlayLegend = showing;
         legend.setVisible(showing);
@@ -398,6 +397,7 @@ public class GamePanel extends JPanel{
         repaint();
     }
 
+    //sets the ship button to that color
     public void setShipButtonFill(String name, Color fill) {
         for (int i = 0; i < SHIP_NAMES.length; i++) {
             if (SHIP_NAMES[i].equals(name)) {
@@ -407,12 +407,14 @@ public class GamePanel extends JPanel{
         }
     }
 
+    //resets the color to the original color from GameRules
     public void resetShipButtonFills() {
         for (ColorButton button : shipButtons) {
             button.setFill(GameRules.BUTTON_COLOR);
         }
     }
 
+    //Colors the Ships Placed button.
     public void setShipsPlacedFill(Color fill) {
         shipsPlaced.setFill(fill);
     }
@@ -420,15 +422,14 @@ public class GamePanel extends JPanel{
     //checks if a button has been clicked
     private boolean isOnButton(Point panelPoint) {
         for (Component component : getComponents()) {
-            if (component instanceof JButton && component.isVisible()
-                    && component.getBounds().contains(panelPoint)) {
+            if (component instanceof JButton && component.isVisible() && component.getBounds().contains(panelPoint)) {
                 return true;
             }
         }
         return false;
     }
 
-    //adds one line to the server box so you can see what the server has said
+    //adds one line to the server box on the GUI so you can see what the server has said
     public void appendServer(String text) {
         serverText.append(text + "\n");
         serverText.setCaretPosition(serverText.getDocument().getLength());
@@ -455,8 +456,68 @@ public class GamePanel extends JPanel{
         repaint();
     }
 
+    //hides the boards, chat, server log, and Disconnect while the connect to server GUI is up
+    public void setConnectMode(boolean showing) {
+        showConnect = showing;
+        disconnect.setVisible(!showing);
+        serverLabel.setVisible(!showing);
+        shipsLabel.setVisible(!showing);
+        attacksLabel.setVisible(!showing);
+        chatLabel.setVisible(!showing);
+        serverScroll.setVisible(!showing);
+        chatScroll.setVisible(!showing);
+        ships.setVisible(!showing);
+        attacks.setVisible(!showing);
+        if (showing) {
+            setSetupMode(false);
+            setPlayLegend(false);
+        }
+        revalidate();
+        repaint();
+    }
 
-    //set up diffrent components for the Panel
+    // Connects to the server with a new socket.
+    // generation is this socket's number. onServerLine() handles a line only while that number still matches connectionGeneration, so a line from an older socket is ignored.
+    public void openConnection(String host) throws IOException {
+        int generation = connectionGeneration + 1;
+        connectionGeneration++;
+        connection = new ClientConnection(host, line -> onServerLine(line, generation));
+    }
+
+    //This function allows disconnect to leave the window open and returns to the connect screen
+    private void returnToConnect() {
+        connectionGeneration++;
+        ClientConnection old = connection;
+        connection = null;
+        if (old != null) {
+            old.close();
+        }
+        resetMatch();
+        states.changeState(states.connectClientState);
+    }
+
+    //Game Over timer and the Stop Server message both come through here
+    //returns the player to the connect to server screen
+    public void returnToConnectScreen() {
+        if (showConnect) {
+            return;
+        }
+        returnToConnect();
+    }
+
+    //wipes the previous match so the next server starts on empty boards
+    private void resetMatch() {
+        serverText.setText("");
+        chatText.setText("");
+        ships.clearForNewMatch();
+        attacks.clearForNewMatch();
+        resetShipButtonFills();
+        setShipsPlacedFill(GameRules.PLACED_BUTTON_COLOR);
+        states.placeShipClientState.prepareForNewMatch();
+    }
+
+
+    //The functions below set up different components for the Panel
     private JLabel title(String text) {
         JLabel label = new JLabel(text, SwingConstants.CENTER);
         label.setForeground(Color.BLACK);
@@ -505,7 +566,8 @@ public class GamePanel extends JPanel{
         }
     }
 
-    //legend class
+    //legend class. Creates the legend with the corresponding components
+    // Draws the ship, hit, and miss key under the boards during shooting.
     private class LegendPanel extends JPanel {
         LegendPanel() {
             setOpaque(true);
@@ -534,6 +596,7 @@ public class GamePanel extends JPanel{
             String missText = "-> Miss";
 
             //math to set up legend
+            //this is done so that the legend can shrink and grow like the other components when the window shrinks and grows
             int shipW = box + textGap + metrics.stringWidth(shipText);
             int hitW = box + textGap + metrics.stringWidth(hitText);
             int missW = box + textGap + metrics.stringWidth(missText);

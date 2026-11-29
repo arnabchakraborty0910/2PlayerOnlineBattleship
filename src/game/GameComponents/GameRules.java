@@ -5,7 +5,11 @@ import java.awt.event.MouseEvent;
 
 
 /*
- * defines the size of the board and the size of the ships, and number of players
+ * These variables are constants that are used a lot in the game.
+ * This makes it easy to change certain parameters in the game as I only have to change one variable instead of having to go through the entier code base
+ * The components for the GUI use cells for their unit of size(1 cell = 1 grid space on the game board)
+ * This is because the window changes size so these components change size
+ * Instead of calculating the size of every component, the program instead calculates the size of a cell and uses that to find the size of the components
  */
 public class GameRules {
     public static final int BOARD_SIZE = 10;
@@ -26,7 +30,6 @@ public class GameRules {
     public static final double ROW_LABEL_CELLS = 0.9;
     public static final double COLUMN_LABEL_CELLS = 0.75;
 
-    //these are in terms of cell size(1 cell = 1)
     public static final Color MESSAGE_COLOR = Color.GRAY;
     public static final double SIDE_CELLS = 3.4;
     public static final double GAP_CELLS = 0.35;
@@ -36,7 +39,6 @@ public class GameRules {
     public static final double AFTER_BUTTON_CELLS = 0.45;
     public static final double AFTER_HEADER_CELLS = 0.2;
 
-    //GUI elements used in when players are setting up board
     public static final Color SHIP_COLOR = Color.RED;
     public static final Color BUTTON_COLOR = Color.RED;
     public static final Color PLACED_BUTTON_COLOR = Color.GRAY;
@@ -56,6 +58,10 @@ public class GameRules {
         if ("PatrolBoat".equals(name)) return PATROAL_BOAT_SIZE;
         return -1;
     }
+
+    //this exists only for the server to send Patrol Boat with a space in the server chat
+    //the code uses PatrolBoat for most of the code so it would be difficult to change every instance.
+    //instead, this function is a quick fix to this problem
     public static String shipLabel(String name) {
         if ("PatrolBoat".equals(name)) return "Patrol Boat";
         return name;
@@ -64,4 +70,8 @@ public class GameRules {
     public static final Color HIT_COLOR = Color.BLACK;
     public static final double LEGEND_H_CELLS = 1.5;
 
+
+    public static final int CONNECT_TIMEOUT_MS = 4000;
+
+    public static final int GAME_OVER_RETURN_MS = 20000;
 }

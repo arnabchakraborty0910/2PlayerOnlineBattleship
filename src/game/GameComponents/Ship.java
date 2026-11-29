@@ -1,15 +1,7 @@
 package game.GameComponents;
 
-/*
- * This is the ship
- *
- * Contains:
- * the positions the ship is on the board
- * Is it sunk
- * the name
- * the size
- *
- */
+//this Ship class is a container that holds all the positions the ship is in on the board.
+//this makes it easy to see where the ship is on the board, if the ship has been hit, and other attributes like its name, has it suck, etc
 public class Ship {
     public enum  orientation {
         horizontal,
@@ -30,12 +22,12 @@ public class Ship {
     }
 
     //sets the cords of the ship on the baord
-    public void setCords(Cord start, Cord end) throws GameExcepton {
+    public void setCords(Cord start, Cord end) throws GameException {
 
         if(cords == null )
-            throw new GameExcepton("Cords list of " + this.name + " isnt intialized");
+            throw new GameException("Cords list of " + this.name + " isnt intialized");
         if(start == null || end == null)
-            throw new GameExcepton("Start or End cords are null for " + this.name);
+            throw new GameException("Start or End cords are null for " + this.name);
 
         if(start.row == end.row) {
             //horizontal

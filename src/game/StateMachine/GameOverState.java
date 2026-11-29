@@ -2,7 +2,12 @@ package game.StateMachine;
 
 import game.Player.Player;
 
-// The match is finished. This is the ending screen.
+/*
+ * This is the game over state
+ * It has 2 main functions
+ *      States who won and lost and sends that information to the client
+ *      Close the client connections so that they can play another game
+ */
 public class GameOverState implements State {
     private StateMachine stateMachine;
     private Player winner;
@@ -14,19 +19,22 @@ public class GameOverState implements State {
 
     @Override
     public void enter() {
+        //When clicking the stop server button on the server GUI, the server could open again if it switches to this state right as the server is closed
+        //this prevents that from happening
+        if (!stateMachine.running) {
+            return;
+        }
         stateMachine.sendMessageToBothPlayers("WINNER: " + winner.name);
         stateMachine.sendMessageToBothPlayers("LOSER: " + losser.name);
         stateMachine.byeBoth();
-        //stop the game
-        stateMachine.running = false;
+
+        //names clear and the listen socket stays open for the next two players
+        stateMachine.prepareForNextMatch();
+        stateMachine.changeState(stateMachine.waitingForPlayersState);
     }
 
     @Override
     public void update() {
-    }
-
-    @Override
-    public void exit() {
     }
 
     public void setWinner(Player winner) {

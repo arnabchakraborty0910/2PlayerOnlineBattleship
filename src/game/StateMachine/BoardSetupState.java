@@ -5,10 +5,16 @@ import game.GameComponents.GameRules;
 import game.GameComponents.Ship;
 import game.Player.Player;
 
-// this will controll how the players will set up there ships at the start of each game
+/*
+ * This is the boardSetUpState
+ * This code allows for both players to set up their boards simultaneously
+ * Each Client will send commands of actions they will want to preform and this program will determine if they can do these actions
+ * This was done so that the game logic can be separated from the GUI. The game logic is done here while where the player clicks, what buttons does he press, is his click on the game board, and more are handled by the ClientStateMachines states
+ * This makes reading the code base and debugging easier as I know if there's a game logic issue, it will be here. Otherwise, a GUI issue would be on the ClientStateMachine
+ */
 public class BoardSetupState implements State {
     private StateMachine stateMachine;
-    private boolean leaving;
+    private boolean leaving;//this boolean is true when the board is set up or someone disconnects
 
 
     public BoardSetupState(StateMachine s) {
@@ -20,20 +26,17 @@ public class BoardSetupState implements State {
         stateMachine.sendRawMessage(stateMachine.player1, "SETUP");
         stateMachine.sendRawMessage(stateMachine.player2, "SETUP");
         stateMachine.sendMessageToBothPlayers("Place your ships.");
+
+        //instructions for the game
+        stateMachine.sendMessageToBothPlayers("You and the other player place ships at the same time. Click any of the buttons on the bottom of the screen to select a ship. Then move your cursor to the grid and press left click to place the ship. Press R to rotate the ship when you haven't placed it yet. Click a ship that is already on the board to pick it up. Clear removes all of your ships on the board. When all five ships are placed, press Ships Placed.");
     }
 
     @Override
     public void update() {
-        //ask each player where they would like to put each ship
-        //evaulte if they can place it there
-        //then move to the next ship
-
-        //check if the statemachine is still running and its not leaving this state
         if (!stateMachine.running || leaving) {
             return;
         }
 
-        //check if either player has disconnected
         if (stateMachine.lostConnection(stateMachine.player1)) {
             disconnect(stateMachine.player1);
             return;
@@ -43,35 +46,20 @@ public class BoardSetupState implements State {
             return;
         }
 
-
-        boolean got = false;
-        got |= drain(stateMachine.player1);
-        got |= drain(stateMachine.player2);
-        if (!got && stateMachine.running && !leaving) {
-            try {
-                Thread.sleep(20);
-            } catch (InterruptedException e) {
-                e.printStackTrace();
-            }
-        }
-    }
-
-    @Override
-    public void exit() {
+        //has the client sent a line for the server to check
+        hasPlayerSentLine(stateMachine.player1);
+        hasPlayerSentLine(stateMachine.player2);
     }
 
     //checks if the player has sent a line
-    private boolean drain(Player player) {
-        boolean got = false;
+    private void hasPlayerSentLine(Player player) {
         while (stateMachine.running && !leaving) {
             String line = stateMachine.pollMessage(player);
             if (line == null) {
                 break;
             }
-            got = true;
             apply(player, line);
         }
-        return got;
     }
 
     private void apply(Player player, String message) {
@@ -79,7 +67,7 @@ public class BoardSetupState implements State {
         if(parts.length == 0 || parts[0].isEmpty())
             return;
 
-        if(player.setUp)//if already set up, then dont do anything
+        if(player.setUp)
             return;
 
         if(parts[0].equals("PLACE")) {
@@ -93,6 +81,7 @@ public class BoardSetupState implements State {
         }
     }
 
+    //places ship
     private void place(Player player, String[] parts) {
         if (parts.length != 5) {
             reject(player, "");
@@ -104,9 +93,9 @@ public class BoardSetupState implements State {
         int col = parse(parts[3]);
 
         boolean horizontal = parts[4].equals("H");
-        //rejects player if not in right spot, getShip is null, and if its not horiznotal or vertiacl(server sends something wrong)
-        if (size < 0 || row < 0 || col < 0 || getShip(player, name) != null
-                || (!horizontal && !parts[4].equals("V"))) {
+        //rejects player if ship is already there or if the orientation is not horiznotal or vertiacl(server sends something wrong)
+        //the other checks are used to see if the inputs from the client are correct(Ex: not sending numbers for column, row, or ship size)
+        if (size < 0 || row < 0 || col < 0 || getShip(player, name) != null || (!horizontal && !parts[4].equals("V"))) {
             reject(player, name);
             return;
         }
@@ -134,6 +123,7 @@ public class BoardSetupState implements State {
 
     }
 
+    //remove ship
     private void remove(Player player, String[] parts) {
         if(parts.length != 2)
             return;
@@ -149,6 +139,7 @@ public class BoardSetupState implements State {
         stateMachine.sendMessage(player, GameRules.shipLabel(name) + " removed.");
     }
 
+    //clear board
     private void clear(Player player) {
         player.board.clearShips();
         player.Carrier = null;
@@ -161,8 +152,10 @@ public class BoardSetupState implements State {
         stateMachine.sendMessage(player, "Ships cleared.");
     }
 
+    //this function is only for if one player finishes placing their ships. If the other player is not done placing their ships, then the finish method isnt called
+    //this was done to allow both players to place their ships simultaneously. One player doesn't need to wait on the other before placing their ships
     private void done(Player player) {
-        //if player is done setting up there ships
+
         if (player.Carrier == null || player.BattleShip == null || player.Destroyer == null || player.Submarine == null || player.PatrolBoat == null) {
             stateMachine.sendRawMessage(player, "DONE_REJECT");
             stateMachine.sendMessage(player, "Place all 5 ships before pressing Ships Placed.");
@@ -170,7 +163,7 @@ public class BoardSetupState implements State {
         }
         player.setUp = true;
         Player other = (player == stateMachine.player1) ?  stateMachine.player2 : stateMachine.player1;
-        //if the other player isnt set up
+        //if the other player isn't set up
         if(!other.setUp) {
             stateMachine.sendRawMessage(player, "WAITING");
             stateMachine.sendMessage(player, "Waiting for " + other.name + " to finish placing ships.");
@@ -200,6 +193,8 @@ public class BoardSetupState implements State {
         stateMachine.changeState(stateMachine.gameOverState);
     }
 
+
+    //this is just a helper function so that I don't have to write these 5 lines of code constantly. Turns a string into an int
     private int parse(String text) {
         try {
             return Integer.parseInt(text);
@@ -223,19 +218,6 @@ public class BoardSetupState implements State {
         else if (name.equals("Destroyer")) player.Destroyer = ship;
         else if (name.equals("Submarine")) player.Submarine = ship;
         else if (name.equals("PatrolBoat")) player.PatrolBoat = ship;
-    }
-
-    private Ship setIndiviualShip(Ship s, Cord start, Cord end, Player p) {
-        try{
-            if(p.board.setShip(start, end, s)) {
-                return s;
-            }
-        } catch(Exception e) {
-            stateMachine.sendMessage(p, "try another cordinate");
-            return null;
-        }
-        stateMachine.sendMessage(p, "try another cordinate");
-        return null;
     }
 
 }

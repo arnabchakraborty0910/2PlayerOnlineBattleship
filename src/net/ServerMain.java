@@ -1,27 +1,28 @@
 package net;
 
-import game.GameComponents.Game;
 import game.GameComponents.GameRules;
-import game.Player.Player;
 import game.StateMachine.StateMachine;
 
-import java.net.ServerSocket;
-import java.net.Socket;
+import ui.ServerWindow;
 
+import javax.swing.SwingUtilities;
+
+//starting point for the server
 public class ServerMain {
     public static void main(String args[]) {
-        //server set up
-        /*
-         * Setup server steps
-         * Set Server Socket.
-         * Accept connections
-         * Put each connection onto its own thread so both can run simultaneously
-         * Creat the state machine to start game
-         * send messages from server to clients(Edit print statements to be Print Writer object)
-         * Receive messages from client
-         *
-         */
-        ServerMain main = new ServerMain((new StateMachine()));
+        StateMachine stateMachine = new StateMachine();
+        try {
+            //creates server GUI
+            SwingUtilities.invokeAndWait(() -> {
+                ServerWindow window = new ServerWindow(stateMachine);
+                stateMachine.serverWindow = window;
+                window.setVisible(true);
+            });
+        } catch (Exception e) {
+            e.printStackTrace();
+            return;
+        }
+        ServerMain main = new ServerMain(stateMachine);
         main.setUpServer();
     }
 
@@ -30,11 +31,12 @@ public class ServerMain {
     private ClientHandler[] clientHandlers = new ClientHandler[GameRules.MAX_PLAYERS];
 
     public ServerMain(StateMachine stateMachine) {
-        this.stateMachine = stateMachine; //check if game is running
+        this.stateMachine = stateMachine;
     }
 
 
 
+    //this makes sure that the state machine keeps running until the server shuts down
     public void setUpServer() {
         try {
             stateMachine.changeState(stateMachine.waitingForPlayersState);
@@ -42,15 +44,11 @@ public class ServerMain {
                 stateMachine.update();
             }
         } finally {
-            if (stateMachine.player1Client != null) {
-                stateMachine.player1Client.close();
+            stateMachine.closeConnections();
+            if (stateMachine.serverWindow != null) {
+                SwingUtilities.invokeLater(() -> stateMachine.serverWindow.dispose());
             }
-            if (stateMachine.player2Client != null) {
-                stateMachine.player2Client.close();
-            }
-            IO.println("Server has Shut down");
         }
-
 
 
     }

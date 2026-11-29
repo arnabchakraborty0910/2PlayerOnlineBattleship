@@ -2,6 +2,11 @@ package ui.ClientStateManager;
 
 import java.awt.*;
 
+/*
+ * this is the WaitingForOtherPlayerClientState
+ * It just waits for the other client to connect
+ * Once they do, the state is moved to the PlaceShipClientState
+ */
 public class WaitingForOtherPlayerClientState implements ClientState{
     ClientStateMachine clientStateMachine;
     public WaitingForOtherPlayerClientState(ClientStateMachine clientStateMachine) {
@@ -23,7 +28,6 @@ public class WaitingForOtherPlayerClientState implements ClientState{
 
     }
 
-    //set up is given to show the set up for placing ships. This code will switch the state to the appropiate stata
     @Override
     public boolean handleLine(String line) {
         if (line.equals("SETUP")) {

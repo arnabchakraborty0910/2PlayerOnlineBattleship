@@ -6,6 +6,7 @@ import javax.swing.JFrame;
 import java.awt.Color;
 import java.awt.Dimension;
 
+//sets up the client window
 public class ClientWindow extends JFrame {
 
     public ClientWindow() {
