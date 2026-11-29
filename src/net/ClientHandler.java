@@ -47,7 +47,7 @@ public class ClientHandler implements Runnable {
                inbox.put(line);
            }
        } catch (Exception e) {
-           IO.println(player.name  + " disconnected");
+           //this is just for catching IOExceptions and InterruptedExceptions
        } finally {
            connected = false;
        }
@@ -100,7 +100,6 @@ public class ClientHandler implements Runnable {
             out.println(line);
         } else {
             connected = false;
-            IO.println(player.name + " isn't connected");
         }
     }
 

@@ -141,9 +141,7 @@ public class StateMachine {
 
     public void sendMessage(Player player, String message) {
         ClientHandler handler = handlerFor(player);
-        if(handler == null) {
-            IO.println(message);
-        } else {
+        if(handler != null) {
             handler.sendMessage(message);
         }
     }
@@ -168,9 +166,7 @@ public class StateMachine {
     //However, there were too many commands, so I had to make just one function that sends a message and put the commands in the message String
     public void sendRawMessage(Player player, String messgae) {
         ClientHandler handler = handlerFor(player);
-        if (handler == null)
-            IO.print(messgae);
-        else
+        if (handler != null)
             handler.sendRaw(messgae);
     }
 

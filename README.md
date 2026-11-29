@@ -41,9 +41,13 @@ javac -version
 
 Both commands need to show version 25 or higher. Then clone the repo and compile it. On Windows PowerShell:
 
+
+Also, make sure that port 5050 is not being used as thats the port the server will use to listen for clients
+
 ```powershell
 
-git clone [https://github.com/arnabchakraborty0910/2PlayerOnlineBattleship.git](https://github.com/arnabchakraborty0910/2PlayerOnlineBattleship.git)
+
+git clone https://github.com/arnabchakraborty0910/2PlayerOnlineBattleship.git
 
 cd 2PlayerOnlineBattleship
 
@@ -59,7 +63,7 @@ On macOS or Linux:
 
 ```bash
 
-git clone [https://github.com/arnabchakraborty0910/2PlayerOnlineBattleship.git](https://github.com/arnabchakraborty0910/2PlayerOnlineBattleship.git)
+git clone https://github.com/arnabchakraborty0910/2PlayerOnlineBattleship.git
 
 cd 2PlayerOnlineBattleship
 
@@ -115,6 +119,8 @@ On the second client, type:
 - **Server Address:** `localhost`
 - Click **Connect**
 
+You can also leave the Server Address blank and it will automatically connect to localhost
+
 The server window then shows:
 
 ```text
@@ -123,9 +129,10 @@ Billy
 
 Bob
 
+
 ```
 
-Alice's Server box shows:
+Billy's Server box shows:
 
 ```text
 
@@ -133,9 +140,11 @@ You are Billy.
 
 Place your ships.
 
+You and the other player place ships at the same time. Click any of the buttons on the bottom of the screen to select a ship. Then move your cursor to the grid and press left click to place the ship. Press R to rotate the ship when you haven't placed it yet. Click a ship that is already on the board to pick it up. Clear removes all of your ships on the board. When all five ships are placed, press Ships Placed.
+
 ```
 
-Each player places five ships on the **Ships** board, then presses **Ships Placed**. Press `R` to rotate a ship before placing it. After both players finish, the Server box shows:
+Each player places five ships on the **Ships** board, then presses **Ships Placed**. Press `R` to rotate a ship before placing it. After both players finish, Billy's Server box shows:
 
 ```text
 
@@ -143,7 +152,11 @@ Ships are placed. Billy shoots first.
 
 Your turn.
 
+On your turn, click a cell on the Attacks board to fire. A black cell is a hit. A circle is a miss. Hits on your own ships show on the Ships board. Wait for your turn before you fire. The Server box says whose turn it is.
+
 ```
+
+Bob's Server box shows the same lines, except it says "It is Billy's turn." instead of "Your turn."
 
 Billy clicks a cell on the **Attacks** board. A hit looks like this:
 
@@ -186,6 +199,8 @@ Find Computer A's Wi-Fi address:
 ipconfig
 
 ```
+
+If your trying to use the wifi at purdue, it might not work as their wifi might not let computers connect to other computers. Instead, use a hotspot or your home wifi. Also, both computers have to be on the same wifi as the server
 
 Use the **IPv4 Address** on the Wi-Fi adapter, such as `192.168.1.25`. Do not use `127.0.0.1`.
 
