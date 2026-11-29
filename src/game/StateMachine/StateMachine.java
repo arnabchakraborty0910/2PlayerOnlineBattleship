@@ -9,7 +9,7 @@ import ui.ServerWindow;
 
 import java.io.IOException;
 import java.net.ServerSocket;
-
+import game.GameComponents.GameRules;
 
 /*
  * A state machine was used to allow different parts of the code to be segmented
@@ -172,6 +172,24 @@ public class StateMachine {
             IO.print(messgae);
         else
             handler.sendRaw(messgae);
+    }
+
+    //Forwards one chat line to both players. The name is the name from the connect to server screen.
+    public void relayChat(Player player, String line) {
+        if (player == null || player.name == null || line == null || !line.startsWith("CHAT ")) {
+            return;
+        }
+        String text = line.substring(5).replace("\r\n", " ").replace("\n", " ").replace("\r", " ").trim();
+        if (text.isEmpty()) {
+            return;
+        }
+        if (text.length() > GameRules.MAX_CHAT_LENGTH) {
+            text = text.substring(0, GameRules.MAX_CHAT_LENGTH);
+        }
+        String name = player.name.replace("\r\n", " ").replace("\n", " ").replace("\r", " ").trim();
+        String chatLine = "CHAT " + name + ":" + text;
+        sendRawMessage(player1, chatLine);
+        sendRawMessage(player2, chatLine);
     }
 
     public String pollMessage(Player player) {

@@ -43,6 +43,8 @@ public class GamePanel extends JPanel{
     private final ColorButton[] shipButtons = new ColorButton[SHIP_NAMES.length];
     private final ColorButton clearButton = new ColorButton("Clear", GameRules.BUTTON_COLOR);
     private final ColorButton shipsPlaced = new ColorButton("Ships Placed", GameRules.PLACED_BUTTON_COLOR);
+    private final ColorButton sendChatButton = new ColorButton("Send", GameRules.BUTTON_COLOR);
+    private final ChatField chatField = new ChatField("Type message here");
 
     public ClientConnection connection;//used for communicating with server
     private final ClientStateMachine states = new ClientStateMachine();
@@ -116,7 +118,15 @@ public class GamePanel extends JPanel{
         add(attacksLabel);
         add(chatLabel);
         add(serverScroll);
+        //add chat functionality
         add(chatScroll);
+        sendChatButton.setVisible(false);
+        sendChatButton.addActionListener(event -> sendChat());
+        chatField.setVisible(false);
+        chatField.addActionListener(event -> sendChat());
+
+        add(sendChatButton);
+        add(chatField);
         add(ships);
         add(attacks);
 
@@ -268,7 +278,16 @@ public class GamePanel extends JPanel{
         place(serverScroll, 0, cellY, GameRules.SIDE_CELLS, GameRules.BOARD_SIZE, cellPx, offsetX, offsetY);
         place(ships, shipsX, columnY, boardW, BoardPanel.heightInCells(), cellPx, offsetX, offsetY);
         place(attacks, attacksX, columnY, boardW, BoardPanel.heightInCells(), cellPx, offsetX, offsetY);
-        place(chatScroll, chatX, cellY, GameRules.SIDE_CELLS, GameRules.BOARD_SIZE, cellPx, offsetX, offsetY);
+
+        double chatInputH = 1.4;
+        double chatButtonH = GameRules.BUTTON_H_CELLS;
+        double chatGap = 0.15;
+        double chatHistoryH = GameRules.BOARD_SIZE - chatInputH - chatButtonH - chatGap * 2;
+        double chatButtonY = cellY + chatHistoryH + chatGap;
+        double chatInputY = chatButtonY + chatButtonH + chatGap;
+        place(chatScroll, chatX, cellY, GameRules.SIDE_CELLS, chatHistoryH, cellPx, offsetX, offsetY);
+        place(sendChatButton, chatX, chatButtonY, GameRules.SIDE_CELLS, chatButtonH, cellPx, offsetX, offsetY);
+        place(chatField, chatX, chatInputY, GameRules.SIDE_CELLS, chatInputH, cellPx, offsetX, offsetY);
 
         //location and setting up of the buttons
         double buttonsY =  boardsBottom + GameRules.AFTER_BOARD_CELLS;
@@ -305,7 +324,9 @@ public class GamePanel extends JPanel{
         fit(clearButton, GameRules.SETUP_BUTTON_H_CELLS, cellPx);
         Font messages = new Font(GameRules.FONT, Font.PLAIN, Math.max(1, Math.round(messageSize)));
         serverText.setFont(messages);
-        chatText.setFont(messages);
+        fit(sendChatButton, chatButtonH, cellPx);
+        chatField.setFont(messages);
+
     }
 
     //set each component in the position described above in doLayout
@@ -347,6 +368,11 @@ public class GamePanel extends JPanel{
 
     //reads the server commands
     private void handleServerLine(String line) {
+        //allows players to comunicate with each other
+        if (line.startsWith("CHAT ")) {
+            appendChat(line.substring(5));
+            return;
+        }
         if (line.equals("RETURN")) {
             returnToConnectScreen();
             return;
@@ -422,7 +448,10 @@ public class GamePanel extends JPanel{
     //checks if a button has been clicked
     private boolean isOnButton(Point panelPoint) {
         for (Component component : getComponents()) {
-            if (component instanceof JButton && component.isVisible() && component.getBounds().contains(panelPoint)) {
+            if (!component.isVisible() || !component.getBounds().contains(panelPoint)) {
+                continue;
+            }
+            if (component instanceof JButton || component instanceof JTextField) {
                 return true;
             }
         }
@@ -435,8 +464,38 @@ public class GamePanel extends JPanel{
         serverText.setCaretPosition(serverText.getDocument().getLength());
     }
 
+    //adds one line to the chat box
+    private void appendChat(String text) {
+        chatText.append(text + "\n");
+        chatText.setCaretPosition(chatText.getDocument().getLength());
+    }
+
+    //Sends the typed message. The chat box updates only when the server sends it back.
+    private void sendChat() {
+        if (connection == null || !chatField.isVisible()) {
+            return;
+        }
+        String text = chatField.getText().replace("\r\n", " ").replace("\n", " ").replace("\r", " ").trim();
+        if (text.isEmpty()) {
+            return;
+        }
+        if (text.length() > GameRules.MAX_CHAT_LENGTH) {
+            text = text.substring(0, GameRules.MAX_CHAT_LENGTH);
+        }
+        connection.send("CHAT " + text);
+        chatField.setText("");
+    }
+
+    public void setChatInputVisible(boolean visible) {
+        sendChatButton.setVisible(visible);
+        chatField.setVisible(visible);
+        revalidate();
+        repaint();
+    }
+
     //set all components to false for game over screen
     public void setGameOverMode(boolean showing) {
+        setChatInputVisible(false);
         showGameOver = showing;
         disconnect.setVisible(!showing);
         gameOverButton.setVisible(showing);
@@ -458,6 +517,7 @@ public class GamePanel extends JPanel{
 
     //hides the boards, chat, server log, and Disconnect while the connect to server GUI is up
     public void setConnectMode(boolean showing) {
+        setChatInputVisible(false);
         showConnect = showing;
         disconnect.setVisible(!showing);
         serverLabel.setVisible(!showing);
@@ -507,6 +567,7 @@ public class GamePanel extends JPanel{
 
     //wipes the previous match so the next server starts on empty boards
     private void resetMatch() {
+        chatField.setText("");
         serverText.setText("");
         chatText.setText("");
         ships.clearForNewMatch();
@@ -647,6 +708,38 @@ public class GamePanel extends JPanel{
         int buttonX = (getWidth() - buttonW) / 2;
         int buttonY = (int) (getHeight() * 0.68);
         return new Rectangle(buttonX, buttonY, buttonW, buttonH);
+    }
+
+    //This chat field is used for communicating between the 2 players
+    private class ChatField extends JTextField {
+        private final String hint;
+
+        ChatField(String hint) {
+            this.hint = hint;
+            setOpaque(true);
+            setBackground(GameRules.MESSAGE_COLOR);
+            setForeground(GameRules.FONT_COLOR);
+            setCaretColor(GameRules.FONT_COLOR);
+            setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(Color.BLACK),
+                    BorderFactory.createEmptyBorder(0, 8, 0, 8)
+            ));
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            if (!getText().isEmpty()) {
+                return;
+            }
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setFont(getFont());
+            g2.setColor(getForeground());
+            FontMetrics metrics = g2.getFontMetrics();
+            int y = (getHeight() + metrics.getAscent() - metrics.getDescent()) / 2;
+            g2.drawString(hint, getInsets().left, y);
+            g2.dispose();
+        }
     }
 
 }

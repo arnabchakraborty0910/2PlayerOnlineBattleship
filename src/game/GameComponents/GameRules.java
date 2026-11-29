@@ -70,8 +70,9 @@ public class GameRules {
     public static final Color HIT_COLOR = Color.BLACK;
     public static final double LEGEND_H_CELLS = 1.5;
 
-
     public static final int CONNECT_TIMEOUT_MS = 4000;
 
     public static final int GAME_OVER_RETURN_MS = 20000;
+
+    public static final int MAX_CHAT_LENGTH = 200;
 }

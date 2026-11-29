@@ -102,6 +102,12 @@ public class PlayerTurnState implements State {
     }
 
     private void apply(Player player, String line) {
+        //this is for the chat to allow players to communicate with each other
+        if (line.startsWith("CHAT ")) {
+            stateMachine.relayChat(player, line);
+            return;
+        }
+
         String[] parts = line.split(" ");
         //checks for right command at start
         if (parts.length == 0 || parts[0].isEmpty() || !parts[0].equals("FIRE")) {

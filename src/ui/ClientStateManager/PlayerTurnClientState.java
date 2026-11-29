@@ -30,12 +30,14 @@ public class PlayerTurnClientState implements ClientState{
         waitingForShotReply = false;
         pendingShot = null;
         panel.setPlayLegend(true);
+        panel.setChatInputVisible(true);
     }
 
     @Override
     public void exit() {
         pendingShot = null;
         panel.setPlayLegend(false);
+        panel.setChatInputVisible(false);
     }
 
     @Override

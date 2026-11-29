@@ -36,6 +36,7 @@ public class PlaceShipClientState implements ClientState{
     public void enter() {
         panel = clientStateMachine.panel;
         showSetup();
+        panel.setChatInputVisible(true);
     }
 
     @Override
@@ -44,6 +45,7 @@ public class PlaceShipClientState implements ClientState{
         ghost = null;
         panel.setSetupMode(false);
         panel.attacks.setCoverMessage(null);
+        panel.setChatInputVisible(false);
     }
 
     @Override

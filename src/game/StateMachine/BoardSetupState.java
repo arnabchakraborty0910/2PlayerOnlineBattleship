@@ -63,6 +63,12 @@ public class BoardSetupState implements State {
     }
 
     private void apply(Player player, String message) {
+        //this is for the chat to allow players to communicate with each other
+        if (message.startsWith("CHAT ")) {
+            stateMachine.relayChat(player, message);
+            return;
+        }
+
         String[] parts = message.split(" ");
         if(parts.length == 0 || parts[0].isEmpty())
             return;
